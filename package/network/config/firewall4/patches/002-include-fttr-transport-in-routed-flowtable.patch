@@ -1,0 +1,46 @@
+From: FTTR maintainers
+Subject: [PATCH] fw4: include FTTR physical transport and VLAN bridge ports in flowtables
+
+FTTR VLAN bridge ports resolve routed paths through fttr0. The lower device is
+not a bridge member and is absent from zone.related_physdevs; without its
+ingress hook the return path cannot bind. Keep admission under the driver's
+direction gate. Do not add the transport to firewall zones.
+
+In the bridge flowtable (table bridge fw4, flowtable fb), keep fttr1..fttrN
+VLAN subinterfaces of fttr0 directly instead of unwrapping them down to
+fttr0, because both the kernel indirect TC block callback and fttrd's hook
+readiness check bind the logical FTTR VLAN bridge ports.
+
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -649,6 +649,13 @@
+ 		devices = sort(uniq(devices));
+ 
++		// FTTR routed paths resolve through the physical transport, not the bridge port.
++		if (fs.access('/sys/class/net/fttr0') &&
++		    length(filter(devices, d => match(d, /^fttr[1-9][0-9]*$/)))) {
++			push(devices, 'fttr0');
++			devices = sort(uniq(devices));
++		}
++
+ 		// the same devices serve a hardware flowtable: the software path
+ 		// takes the flows the hardware does not
+ 		if (this.default_option("flow_offloading_hw") &&
+ 		    length(devices) && !nft_try_hw_offload(devices)) {
+@@ -707,8 +714,13 @@
+ 		if (dir) {
+ 			while ((entry = dir.read()) != null)
+-				if (fs.access(`/sys/class/net/${entry}/brport`))
+-					push(bridge_devs,
+-						...resolve_lower_devices(devstatus, entry));
++				if (fs.access(`/sys/class/net/${entry}/brport`)) {
++					if (match(entry, /^fttr[1-9][0-9]*$/) &&
++					    fs.access(`/sys/class/net/${entry}/lower_fttr0`))
++						push(bridge_devs, entry);
++					else
++						push(bridge_devs,
++							...resolve_lower_devices(devstatus, entry));
++				}
+ 
+ 			dir.close();
+ 		}
