@@ -47,6 +47,7 @@ define Build/Patch
 	$(if $(QUILT),rm -rf $(PKG_BUILD_DIR)/patches; mkdir -p $(PKG_BUILD_DIR)/patches)
 	$(call PatchDir,$(PKG_BUILD_DIR),$(CURDIR)/patches,)
 	$(if $(CONFIG_PACKAGE_airoha-en7581-mt7916-npu-firmware),$(call PatchDir,$(PKG_BUILD_DIR),$(CURDIR)/patches-npu,))
+	$(if $(and $(CONFIG_PACKAGE_airoha-en7581-mt7990-npu-firmware),$(if $(CONFIG_PACKAGE_airoha-en7581-mt7916-npu-firmware),,y)),$(call PatchDir,$(PKG_BUILD_DIR),$(CURDIR)/patches-mt7990,))
 	$(if $(QUILT),touch $(PKG_BUILD_DIR)/.quilt_used)
 endef
 
